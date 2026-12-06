@@ -23,6 +23,7 @@ import {
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { MNEMONIC_FORMAT } from '../core/isa';
+import { addressField, addressGutter, setAddressCurrent, setAddressHex, setAddressLr } from './addressGutter';
 
 // ---------- syntax highlighting ----------
 
@@ -171,6 +172,12 @@ export interface CodeEditor {
   /** Toggle the breakpoint on the line holding the cursor. */
   toggleBreakpointAtCursor(): void;
   clearBreakpoints(): void;
+  /** Show or hide the column of instruction addresses next to the line numbers. */
+  setAddressColumn(on: boolean): void;
+  /** Show addresses in hex (true) or decimal (false). */
+  setAddressFormat(hex: boolean): void;
+  /** The address held in X30, to mark the instruction it points to; null for no marker. */
+  setLinkRegister(address: number | null): void;
   /** Scroll a line (1-based) to the middle of the editor and flash it briefly. */
   revealLine(line: number): void;
   /** Add a line of code after the cursor's line (or in place of it, if that line is blank) and focus the editor. */
@@ -185,6 +192,7 @@ export function createEditor(
   extra: Extension[] = [],
 ): CodeEditor {
   const editable = new Compartment();
+  const addressColumn = new Compartment();
 
   const view = new EditorView({
     parent,
@@ -196,6 +204,8 @@ export function createEditor(
           domEventHandlers: { mousedown: (view, line) => toggleAt(view, line.from) },
         }),
         history(),
+        addressField,
+        addressColumn.of(addressGutter),
         highlightActiveLine(),
         highlightActiveLineGutter(),
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
@@ -229,8 +239,15 @@ export function createEditor(
       view.dispatch({
         effects: editable.reconfigure([EditorView.editable.of(on), EditorState.readOnly.of(!on)]),
       }),
+    setAddressColumn: (on) => view.dispatch({ effects: addressColumn.reconfigure(on ? addressGutter : []) }),
+    setAddressFormat: (hex) => {
+      if (view.state.field(addressField).hex !== hex) view.dispatch({ effects: setAddressHex.of(hex) });
+    },
+    setLinkRegister: (address) => {
+      if (view.state.field(addressField).lr !== address) view.dispatch({ effects: setAddressLr.of(address) });
+    },
     setCurrentLine: (line) => {
-      view.dispatch({ effects: setMarks.of({ current: line }) });
+      view.dispatch({ effects: [setMarks.of({ current: line }), setAddressCurrent.of(line)] });
       if (line !== null) scrollToLine(line);
     },
     setErrorLine: (line) => {

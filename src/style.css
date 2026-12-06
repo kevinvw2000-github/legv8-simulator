@@ -452,3 +452,16 @@ body[data-format='binary'] .storage td.col-expected { font-size: 11px; vertical-
 }
 .mode-wrap [hidden] { display: none; }
 .mode-wrap button { font-size: 13px; padding-block: 3px; }
+
+/* ---------- address column ---------- */
+
+.addr-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.cm-address-gutter { color: var(--muted); font-size: 0.9em; }
+.cm-address-gutter .cm-gutterElement { padding: 0 6px 0 2px; }
+.cm-addr { display: flex; justify-content: space-between; gap: 3px; white-space: pre; }
+.cm-addr-label { opacity: 0.6; font-style: italic; }
+.cm-addr-lr { display: inline-block; width: 1.1em; text-align: center; color: var(--accent); font-weight: 700; }
+.cm-address-gutter .cm-gutterElement.cm-addr-now { color: var(--accent); font-weight: 700; }
+@media (max-width: 480px) {
+  .cm-address-gutter { font-size: 0.8em; }
+}

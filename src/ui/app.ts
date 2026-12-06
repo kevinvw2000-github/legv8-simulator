@@ -37,6 +37,8 @@ interface Saved {
   breakpoints: number[];
   /** Pinned memory ranges (not part of zyBooks' import/export format). */
   watches: WatchSpec[];
+  /** Show the instruction-address column in the editor. */
+  addresses: boolean;
   /** Expected results to check when the program ends. */
   expected: ExpectedSettings;
 }
@@ -74,6 +76,7 @@ const DEFAULT: Saved = {
   mode: 'zybooks',
   format: 'signed',
   breakpoints: [],
+  addresses: true,
   watches: [{ label: 'array', address: '4000', count: 3 }],
   expected: NO_EXPECTED,
 };
@@ -97,6 +100,7 @@ function load(): Saved {
       format: VALUE_FORMATS.includes(s.format as ValueFormat) ? (s.format as ValueFormat) : DEFAULT.format,
       breakpoints: Array.isArray(s.breakpoints) ? s.breakpoints.filter(Number.isInteger) : [],
       watches: sanitizeWatches(s.watches),
+      addresses: s.addresses !== false,
       expected: loadExpected(s.expected),
     };
   } catch {
@@ -141,6 +145,7 @@ export class App {
     modeBadge: HTMLElement;
     convert: HTMLButtonElement;
     clearBps: HTMLButtonElement;
+    addresses: HTMLInputElement;
     ioText: HTMLTextAreaElement;
     ioButtons: HTMLButtonElement[];
     console: HTMLElement;
@@ -166,6 +171,7 @@ export class App {
       modeBadge: $(root, '#mode-badge'),
       convert: $(root, '#convert'),
       clearBps: $(root, '#clear-bps'),
+      addresses: $(root, '#addresses'),
       ioText: $(root, '#io-text'),
       ioButtons: [...root.querySelectorAll<HTMLButtonElement>('.io button')],
       console: $(root, '#console'),
@@ -192,6 +198,8 @@ export class App {
       [simulationHover(() => this.hoverContext())],
     );
     this.editor.setBreakpoints(this.saved.breakpoints);
+    this.editor.setAddressColumn(this.saved.addresses);
+    this.els.addresses.checked = this.saved.addresses;
     this.registers = new StoragePanel($(root, '#registers'), 'registers', (e) => {
       this.saved.registers = e;
       this.save();
@@ -250,6 +258,11 @@ export class App {
         this.render();
       });
     }
+    this.els.addresses.addEventListener('change', () => {
+      this.saved.addresses = this.els.addresses.checked;
+      this.editor.setAddressColumn(this.saved.addresses);
+      this.save();
+    });
     this.els.clearBps.addEventListener('click', () => this.editor.clearBreakpoints());
     this.els.clearBps.disabled = this.saved.breakpoints.length === 0;
     document.addEventListener('keydown', (e) => this.onKey(e));
@@ -268,6 +281,14 @@ export class App {
 
     this.render();
     void this.openShareFromHash();
+  }
+
+  /** The code address held in X30 once the program has used it, for the editor's marker. */
+  private linkRegisterAddress(): number | null {
+    const m = this.machine;
+    if (!m || !m.state.accessedRegs.has(30)) return null;
+    const value = m.state.regs[30]!;
+    return value < 1n << 32n ? Number(value) : null;
   }
 
   /** What the editor's register hover needs, or null when not simulating. */
@@ -788,6 +809,9 @@ export class App {
     for (const b of this.els.ioButtons) b.disabled = sim;
 
     document.body.dataset.format = this.saved.format;
+    // The address column follows the value format (hex for Hex and Binary) and marks where X30 points.
+    this.editor.setAddressFormat(this.saved.format === 'hex' || this.saved.format === 'binary');
+    this.editor.setLinkRegister(this.linkRegisterAddress());
     const state = !sim ? 'editing' : this.running ? 'running' : this.stopped ? this.stopReason : 'paused';
     document.body.dataset.state = state;
     status.textContent = { editing: 'Editing', running: 'Running', paused: 'Paused', finished: 'Finished', error: 'Error' }[state];
@@ -834,7 +858,8 @@ export class App {
 
   private save(): void {
     // While a shared program is open, only display preferences are saved over the user's own work.
-    const data = this.ownWork ? { ...this.ownWork, speed: this.saved.speed, format: this.saved.format } : this.saved;
+    const { speed, format, addresses } = this.saved;
+    const data = this.ownWork ? { ...this.ownWork, speed, format, addresses } : this.saved;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
@@ -939,6 +964,7 @@ const TEMPLATE = `
       <button id="pause" type="button" hidden>Pause</button>
       <label class="speed">Speed <select id="speed"></select></label>
       <button id="clear-bps" type="button" class="ghost" title="Remove all breakpoints">Clear breakpoints</button>
+      <label class="addr-toggle" title="Show the byte address of each instruction next to the line numbers"><input type="checkbox" id="addresses"> Addresses</label>
       <span id="status" class="status" role="status">Editing</span>
     </div>
     <div id="editor" class="editor"></div>

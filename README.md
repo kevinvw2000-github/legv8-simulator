@@ -97,6 +97,14 @@ where they are, lists anything that has no zyBooks equivalent, and switches to z
 left over (Ctrl+Z in the editor undoes the rewrite). In the other two modes, using one of the extras gives the usual
 error plus a hint about what to write instead.
 
+**Addresses** (the checkbox in the toolbar, on by default) puts a column of byte addresses next to the line numbers:
+each instruction's address, counted from 0 in steps of 4. Comments, blank lines and labels take no space, which is why
+an editor line number is usually not its address. A label line shows (dimmed) the address the label points to, since
+that's where `B`, `BL` and `CBZ` jump. While you step, the address of the instruction about to run is emphasized, and
+a **↩** marks the instruction `X30` currently points to, which is where a `BR X30` would return. After a `BL` it
+jumps to the line after the call; if a nested `BL` overwrites `X30` you can watch the arrow move. The addresses are
+decimal, or hex when **Show values as** is Hex or Binary, and they work while editing too (even before the code runs).
+
 **Register hover:** while simulating, rest the pointer on a register in your code (`X5`, `XZR`, …) to see its
 current value in decimal, unsigned, hex and binary, with your chosen format emphasized. `X28` is labeled as the
 stack pointer, and `X30` shows the line it will return to. Over the `[Xn, #off]` part of a load or store it shows
