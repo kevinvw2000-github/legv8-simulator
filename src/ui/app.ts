@@ -1004,7 +1004,7 @@ const TEMPLATE = `
     </section>
     <details class="panel io">
       <summary>Import / Export</summary>
-      <p class="io-note">Uses the zyBooks simulator's format, so text exported here can be imported there and vice versa.</p>
+      <p class="io-note">Uses the zyBooks simulator's format, so text exported here can be imported there and vice versa. You can also paste the Registers / Memory table text copied from zyBooks.</p>
       <textarea id="io-text" rows="4" spellcheck="false" aria-label="Import or export text"></textarea>
       <div class="io-actions">
         <button id="export" type="button">Export</button>

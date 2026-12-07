@@ -124,6 +124,9 @@ the zyBooks simulator's behavior but hasn't yet been tried in a live zyBooks act
 {"code":"ADD X1, X2, X3","registers":"X2 5, X3 4","memory":"4000 30, 4008 1"}
 ```
 
+You can also paste the **Registers / Memory table text** copied from zyBooks (`Registers X6 6000 X7 7000 Memory 7000 50 ...`)
+into the same box and press Import. Only the sections you paste are replaced.
+
 Your code, starting values, breakpoints, speed and mode are saved in this browser only.
 
 ## Language

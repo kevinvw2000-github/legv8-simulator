@@ -59,6 +59,55 @@ describe('import', () => {
     ]);
   });
 
+  describe('text pasted from the zyBooks register and memory tables', () => {
+    it('reads registers and memory', () => {
+      const text =
+        'Registers\tX6\t6000\nX7\t7000\nX28\t2000\nMemory\t7000\t50\n7008\t93\n7016\t60\n7024\t74\n7032\t89\n7040\t-1\n';
+      expect(importWorkspace(text)).toEqual({
+        registers: [
+          { key: 'X6', value: '6000' },
+          { key: 'X7', value: '7000' },
+          { key: 'X28', value: '2000' },
+        ],
+        memory: [
+          { key: '7000', value: '50' },
+          { key: '7008', value: '93' },
+          { key: '7016', value: '60' },
+          { key: '7024', value: '74' },
+          { key: '7032', value: '89' },
+          { key: '7040', value: '-1' },
+        ],
+      });
+    });
+
+    it('reads a registers-only paste and leaves memory alone', () => {
+      expect(importWorkspace('Registers\tX19\t1\nX20\t1\nX21\t1\nX22\t3')).toEqual({
+        registers: [
+          { key: 'X19', value: '1' },
+          { key: 'X20', value: '1' },
+          { key: 'X21', value: '1' },
+          { key: 'X22', value: '3' },
+        ],
+      });
+    });
+
+    it('copes with spaces instead of tabs, CRLF, case and a colon', () => {
+      expect(importWorkspace('registers: X1 5\r\nX2 6\r\nMEMORY 8 9')).toEqual({
+        registers: [
+          { key: 'X1', value: '5' },
+          { key: 'X2', value: '6' },
+        ],
+        memory: [{ key: '8', value: '9' }],
+      });
+    });
+
+    it('still checks the names and values', () => {
+      expect(() => importWorkspace('Registers\tX31\t1')).toThrow(REGISTERS_FORMAT_ERROR);
+      expect(() => importWorkspace('Registers\tX1\t1\tX2')).toThrow(REGISTERS_FORMAT_ERROR);
+      expect(() => importWorkspace('Memory\t-8\t1')).toThrow(MEMORY_FORMAT_ERROR);
+    });
+  });
+
   it.each([
     ['not JSON', 'hello', IMPORT_PARSE_ERROR],
     ['JSON but not an object', '42', IMPORT_PARSE_ERROR],

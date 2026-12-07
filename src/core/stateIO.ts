@@ -50,12 +50,65 @@ export function exportWorkspace(ws: Workspace): string {
   return JSON.stringify({ code: ws.code, registers: joinPairs(ws.registers), memory: joinPairs(ws.memory) });
 }
 
-/** Parse a zyBooks export string. Throws Error with the zyBooks message on bad input. */
+/**
+ * Parse the table text copied from zyBooks' register/memory display, e.g.
+ *   Registers<TAB>X6<TAB>6000 / X7<TAB>7000 / Memory<TAB>7000<TAB>50 / 7008<TAB>93
+ * "Registers" and "Memory" start a section; the words after them are name/value pairs.
+ * Returns null if the text has neither heading (so it isn't this format).
+ */
+function parsePastedTable(text: string): ImportedWorkspace | null {
+  const sections: { registers?: string[]; memory?: string[] } = {};
+  let current: string[] | null = null;
+  for (const word of text.split(/[\s,]+/).filter(Boolean)) {
+    const lower = word.toLowerCase().replace(/:$/, '');
+    if (lower === 'registers' || lower === 'register') current = sections.registers ??= [];
+    else if (lower === 'memory') current = sections.memory ??= [];
+    else if (current) current.push(word);
+    else return null; // something before any heading: not a pasted table
+  }
+  if (!current) return null;
+
+  const toPairs = (words: string[] | undefined, error: string): Array<[string, string]> | undefined => {
+    if (!words) return undefined;
+    if (words.length % 2 !== 0) throw new Error(error);
+    const pairs: Array<[string, string]> = [];
+    for (let i = 0; i < words.length; i += 2) pairs.push([words[i] as string, words[i + 1] as string]);
+    return pairs;
+  };
+  const out: ImportedWorkspace = {};
+  const regs = toPairs(sections.registers, REGISTERS_FORMAT_ERROR);
+  if (regs) out.registers = checkRegisters(regs);
+  const mem = toPairs(sections.memory, MEMORY_FORMAT_ERROR);
+  if (mem) out.memory = checkMemory(mem);
+  return out;
+}
+
+function checkRegisters(pairs: Array<[string, string]>): Entry[] {
+  if (pairs.some(([name, value]) => REGISTER_INDEX[name] === undefined || !validValue(value))) {
+    throw new Error(REGISTERS_FORMAT_ERROR);
+  }
+  // XZR can't hold a value, so it isn't kept as an initial value.
+  return dedupe(pairs.filter(([name]) => name !== 'XZR'));
+}
+
+function checkMemory(pairs: Array<[string, string]>): Entry[] {
+  if (pairs.some(([addr, value]) => !/^\d+$/.test(addr) || BigInt(addr) > MAX_ADDRESS || !validValue(value))) {
+    throw new Error(MEMORY_FORMAT_ERROR);
+  }
+  return dedupe(pairs);
+}
+
+/**
+ * Parse a zyBooks export string, or the register/memory table text copied from zyBooks.
+ * Throws Error with the zyBooks message on bad input.
+ */
 export function importWorkspace(text: string): ImportedWorkspace {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
+    const table = parsePastedTable(text);
+    if (table) return table;
     throw new Error(IMPORT_PARSE_ERROR);
   }
   if (typeof data !== 'object' || data === null) throw new Error(IMPORT_PARSE_ERROR);
@@ -66,22 +119,14 @@ export function importWorkspace(text: string): ImportedWorkspace {
 
   if (typeof obj.registers === 'string') {
     const pairs = splitPairs(obj.registers);
-    if (!pairs || pairs.some(([name, value]) => REGISTER_INDEX[name] === undefined || !validValue(value))) {
-      throw new Error(REGISTERS_FORMAT_ERROR);
-    }
-    // XZR can't hold a value, so it isn't kept as an initial value.
-    out.registers = dedupe(pairs.filter(([name]) => name !== 'XZR'));
+    if (!pairs) throw new Error(REGISTERS_FORMAT_ERROR);
+    out.registers = checkRegisters(pairs);
   }
 
   if (typeof obj.memory === 'string') {
     const pairs = splitPairs(obj.memory);
-    if (
-      !pairs ||
-      pairs.some(([addr, value]) => !/^\d+$/.test(addr) || BigInt(addr) > MAX_ADDRESS || !validValue(value))
-    ) {
-      throw new Error(MEMORY_FORMAT_ERROR);
-    }
-    out.memory = dedupe(pairs);
+    if (!pairs) throw new Error(MEMORY_FORMAT_ERROR);
+    out.memory = checkMemory(pairs);
   }
 
   return out;
