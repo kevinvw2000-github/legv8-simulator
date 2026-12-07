@@ -259,6 +259,8 @@ body[data-format='binary'] .storage.simulating tbody th { vertical-align: top; }
 .format input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 2; }
 .format label:hover span { color: var(--text); }
 .storage .invalid { border-color: var(--error); background: var(--error-soft); }
+.storage-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.storage-actions[hidden] { display: none; }
 .storage-empty { margin: 4px 0; color: var(--muted); font-size: 13px; }
 .storage.simulating thead th:last-child { display: none; }
 .storage.simulating thead th:nth-child(2) { text-align: right; }

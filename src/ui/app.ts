@@ -7,6 +7,7 @@ import { MODES, type Mode } from '../core/state';
 import { exportWorkspace, importWorkspace } from '../core/stateIO';
 import { callStackView, stackView } from '../core/calls';
 import { CallsPanel } from './callsPanel';
+import { confirmTwice } from './confirmTwice';
 import { createEditor, type CodeEditor } from './editor';
 import { StoragePanel, type Entry } from './storagePanel';
 import type { WatchSpec } from '../core/watch';
@@ -889,28 +890,6 @@ function clearHash(): void {
 /** Typing in a form field keeps its own Ctrl+Z. */
 function isTextField(t: EventTarget | null): boolean {
   return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement;
-}
-
-/** A destructive button: the first click asks for confirmation, the second (within 4 s) acts. */
-function confirmTwice(button: HTMLButtonElement, prompt: string, action: () => void): void {
-  const label = button.textContent ?? '';
-  let timer: number | undefined;
-  const disarm = () => {
-    window.clearTimeout(timer);
-    delete button.dataset.armed;
-    button.textContent = label;
-  };
-  button.addEventListener('click', () => {
-    if (button.dataset.armed) {
-      disarm();
-      action();
-      return;
-    }
-    button.dataset.armed = 'true';
-    button.textContent = prompt;
-    timer = window.setTimeout(disarm, 4000);
-  });
-  button.addEventListener('blur', disarm);
 }
 
 function flagChips(flags: { N: boolean; Z: boolean; C: boolean; V: boolean } | null): HTMLElement[] {

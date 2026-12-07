@@ -5,6 +5,7 @@
 import { describeValue, formatValue, type ValueFormat } from '../core/bits';
 import { MAX_ADDRESS } from '../core/state';
 import { REGISTER_NAMES } from '../core/isa';
+import { confirmTwice } from './confirmTwice';
 
 export interface Entry {
   key: string;
@@ -46,6 +47,8 @@ export class StoragePanel {
   private entries: Entry[] = [];
   private readonly body: HTMLTableSectionElement;
   private readonly addButton: HTMLButtonElement;
+  private readonly actions: HTMLElement;
+  private readonly clearButton: HTMLButtonElement;
   private readonly emptyNote: HTMLParagraphElement;
   private editing = true;
 
@@ -61,11 +64,17 @@ export class StoragePanel {
         <tbody></tbody>
       </table>
       <p class="storage-empty">Each has value 0</p>
-      <button type="button" class="add-entry ghost">+ Add ${kind === 'registers' ? 'register' : 'address'}</button>`;
+      <div class="storage-actions">
+        <button type="button" class="add-entry ghost">+ Add ${kind === 'registers' ? 'register' : 'address'}</button>
+        <button type="button" class="clear-entries ghost" title="Remove every starting value here">Clear all</button>
+      </div>`;
     this.body = root.querySelector('tbody') as HTMLTableSectionElement;
     this.addButton = root.querySelector('.add-entry') as HTMLButtonElement;
     this.emptyNote = root.querySelector('.storage-empty') as HTMLParagraphElement;
+    this.actions = root.querySelector('.storage-actions') as HTMLElement;
+    this.clearButton = root.querySelector('.clear-entries') as HTMLButtonElement;
     this.addButton.addEventListener('click', () => this.addEntry());
+    confirmTwice(this.clearButton, 'Remove all?', () => this.clearAll());
   }
 
   getEntries(): Entry[] {
@@ -93,7 +102,7 @@ export class StoragePanel {
     this.editing = false;
     this.root.classList.add('simulating');
     this.root.classList.toggle('with-expected', withExpected);
-    this.addButton.hidden = true;
+    this.actions.hidden = true;
     this.emptyNote.hidden = rows.length > 0;
     this.body.replaceChildren(
       ...rows.map((r) => {
@@ -145,12 +154,20 @@ ${cell.title}`;
     inputs[inputs.length - 1]?.select();
   }
 
+  private clearAll(): void {
+    this.entries = [];
+    this.renderEditing();
+    this.emit();
+    this.addButton.focus();
+  }
+
   private emit(): void {
     this.onChange(this.getEntries());
   }
 
   private renderEditing(): void {
-    this.addButton.hidden = false;
+    this.actions.hidden = false;
+    this.clearButton.disabled = this.entries.length === 0;
     this.emptyNote.hidden = this.entries.length > 0;
     const dupes = new Set(
       this.entries.map((e) => e.key).filter((k, i, all) => all.indexOf(k) !== i),
